@@ -10,5 +10,7 @@ namespace GymManagementSystem.DAL.Models
     public class Category : BaseEntity
     {
         public string CategoryName { get; set; }
+
+        public ICollection<Session> Sessions { get; set; }
     }
 }

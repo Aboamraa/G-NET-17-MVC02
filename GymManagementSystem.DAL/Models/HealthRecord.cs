@@ -14,5 +14,8 @@ namespace GymManagementSystem.DAL.Models
         public int Height { get; set; }
         public BloodType BloodType { get; set; }
         public string? Notes { get; set; }
+
+        public Member Member { get; set; }
+        public int MemberId { get; set; }
     }
 }

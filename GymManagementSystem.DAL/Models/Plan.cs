@@ -1,4 +1,5 @@
-﻿using GymManagementSystem.DAL.Models.Abstracts;
+﻿using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models.Abstracts;
 
 namespace GymManagementSystem.Models
 {
@@ -10,7 +11,10 @@ namespace GymManagementSystem.Models
         public string Description { get; set; }
         public bool IsActive { get; set; }
 
+        public ICollection<Plan> Plans { get; set; }
 
+
+        public ICollection<Booking> Bookings { get; set; }
 
     }
 }
