@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = "Plan Details";
 }
-@model Plan
+@model PlanViewModel
 
 @if (Model != null)
 {
@@ -94,6 +94,23 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </main>
+    </div>
+}
+
+else
+{
+    <div class="container">
+        <main role="main" class="pb-3">
+            <div class="alert alert-warning text-center" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                Plan details not found.
+            </div>
+            <div class="text-center mt-4">
+                <a asp-action="Index" class="btn btn-outline-primary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Plans
+                </a>
             </div>
         </main>
     </div>

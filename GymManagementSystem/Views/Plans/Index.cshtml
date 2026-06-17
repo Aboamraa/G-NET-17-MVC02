@@ -1,4 +1,4 @@
-﻿@model List<Plan>
+﻿@model List<PlanViewModel>
 @{
     ViewData["Title"] = "All Plans";
 }
@@ -55,7 +55,8 @@
                                                 <a href="\Plans\Edit\@plan.Id" class="btn btn-outline btn-sm flex-fill">
                                                     <i class="bi bi-pencil me-1"></i>Edit
                                                 </a>
-                                                <form href="\Plans\Activate\1" method="post" class="flex-fill">
+                                                @* <form href="\Plans\Activate\@plan.Id" method="post" class="flex-fill"> *@
+                                                <form asp-controller="Plans" asp-action="Activate" asp-route-id="@plan.Id" class="flex-fill">
                                                     @* If Plan is Active put class text-danger if not text-success *@
                                                     <button type="submit" class="btn btn-outline btn-sm w-100">
                                                         @if (plan.IsActive)

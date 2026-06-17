@@ -10,8 +10,8 @@ namespace GymManagementSystem.DAL.Models
 {
     public class HealthRecord : BaseEntity
     {
-        public int Weight { get; set; }
-        public int Height { get; set; }
+        public decimal Weight { get; set; }
+        public decimal Height { get; set; }
         public BloodType BloodType { get; set; }
         public string? Notes { get; set; }
 

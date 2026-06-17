@@ -1,6 +1,9 @@
-﻿using GymManagementSystem.BLL.Services.Interfaces;
+﻿using AutoMapper;
+using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.MemberViewModels;
+using GymManagementSystem.DAL;
 using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models.Enums;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -12,27 +15,93 @@ namespace GymManagementSystem.BLL.Services.Classes
 {
     public class MemberService : IMemberService
     {
-        private readonly IGenericRepository<Member> _memberRepository;
-        public MemberService(IGenericRepository<Member> memberRepository)
+        //private readonly IGenericRepository<Member> _memberRepository;
+        //private readonly IGenericRepository<Membership> _membershipRepository;
+        //private readonly IGenericRepository<HealthRecord> _healthRecordRepository;
+        //private readonly IGenericRepository<Booking> _bookingRepository;
+
+        //public MemberService(IGenericRepository<Member> memberRepository, IGenericRepository<Membership> membershipRepository, IGenericRepository<HealthRecord> healthRecordRepository, IGenericRepository<Booking> bookingRepository)
+        //{
+        //    _memberRepository = memberRepository;
+        //    _membershipRepository = membershipRepository;
+        //    _healthRecordRepository = healthRecordRepository;
+        //    _bookingRepository = bookingRepository;
+        //}
+        private readonly IUnitOfWork _unitOfWork;
+        //private readonly IMapper _mapper;
+        public MemberService(IUnitOfWork unitOfWork, IMapper mapper)
         {
-            _memberRepository = memberRepository;
+            _unitOfWork = unitOfWork;
+            //_mapper = mapper;
         }
-        public Task<bool> CreateMemberAsync(CreateMemberViewModel createMemberViewModel, CancellationToken ct)
+        public async Task<bool> CreateMemberAsync(CreateMemberViewModel createMemberViewModel, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            // unCompleted data
+
+            var email = await _unitOfWork.GetRepository<Member>().AnyAsync(m => m.Email == createMemberViewModel.Email, ct);
+            var phone = await _unitOfWork.GetRepository<Member>().AnyAsync(m => m.PhoneNumber == createMemberViewModel.Phone, ct);
+            if (email || phone)
+                return false;
+            // auto mapper profile done
+            var newMember = new Member
+            {
+                Name = createMemberViewModel.Name,
+                Email = createMemberViewModel.Email,
+                PhoneNumber = createMemberViewModel.Phone,
+                Gender = createMemberViewModel.Gender,
+                DateOfBirth = createMemberViewModel.DateOfBirth,
+                Address = new Address
+                {
+                    BuildingNumber = createMemberViewModel.BuildingNumber.ToString(),
+                    Street = createMemberViewModel.Street,
+                    City = createMemberViewModel.City
+                },
+                HealthRecord = new HealthRecord
+                {
+                    Height = createMemberViewModel.HealthRecordViewModel.Height,
+                    Weight = createMemberViewModel.HealthRecordViewModel.Weight,
+                    BloodType = Enum.Parse<BloodType>(createMemberViewModel.HealthRecordViewModel.BloodType.ToString()),
+                    Notes = createMemberViewModel.HealthRecordViewModel.Note
+                }
+
+            };
+            _unitOfWork.GetRepository<Member>().AddAsync(newMember, ct);
+            return await _unitOfWork.SaveChanges() > 0;
         }
 
-        public Task<bool> DeleteMemberAsync(int id, CancellationToken ct)
+        public async Task<bool> DeleteMemberAsync(int id, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
+            if (member == null)
+                return false;
+
+            var relatedHealthRecord = await _unitOfWork.GetRepository<HealthRecord>().FirstOrDefaultAsync(hr => hr.MemberId == id, ct);
+            var relatedBookings = await _unitOfWork.GetRepository<Booking>().WhereAsync(b => b.MemberId == id, ct);
+            var relatedPlans = await _unitOfWork.GetRepository<Membership>().WhereAsync(m => m.MemberId == id, ct);
+            foreach (var booking in relatedBookings)
+                _unitOfWork.GetRepository<Booking>().DeleteAsync(booking, ct);
+
+            foreach (var plan in relatedPlans)
+                _unitOfWork.GetRepository<Membership>().DeleteAsync(plan, ct);
+
+            if (relatedHealthRecord != null)
+            {
+                _unitOfWork.GetRepository<HealthRecord>().DeleteAsync(relatedHealthRecord, ct);
+            }
+
+            _unitOfWork.GetRepository<Member>().DeleteAsync(member, ct);
+            return await _unitOfWork.SaveChanges() > 0;
         }
 
         public async Task<IEnumerable<MemberViewModel>> GetAllMembersAsync(CancellationToken ct)
         {
-            var members = await _memberRepository.GetAllAsync(ct);
-            List<MemberViewModel> memberViewModels = new List<MemberViewModel>(members?.Count() ?? 0);
-            foreach (var member in members)
+            var members = await _unitOfWork.GetRepository<Member>().GetAllAsync(ct);
+            if (members == null || members.Count == 0)
+                return Enumerable.Empty<MemberViewModel>();
+            List<MemberViewModel> memberViewModels = new(members?.Count ?? 0);
+            foreach (var member in members!)
             {
+                // auto mapper profile created
                 var newMemberViewModel = new MemberViewModel
                 {
                     Id = member.Id,
@@ -51,33 +120,93 @@ namespace GymManagementSystem.BLL.Services.Classes
 
         public async Task<MemberViewModel?> GetMemberDetailsAsync(int id, CancellationToken ct)
         {
-            var member = await _memberRepository.GetByIdAsync(id, ct);
+            //var member = await _memberRepository.GetByIdAsync(id, ct);
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
+
             if (member == null)
                 return null;
+            // auto mapper profile done
+            var activeMembership = await _unitOfWork.GetRepository<Membership>().FirstOrDefaultAsync(m => m.MemberId == id && m.EndDate > DateTime.UtcNow, ct);
             var memberViewModel = new MemberViewModel()
             {
                 Id = member.Id,
                 Name = member.Name,
                 Email = member.Email,
                 Phone = member.PhoneNumber,
-                Photo = member.Photo
+                Photo = member.Photo,
+                Gender = member.Gender.ToString(),
+                DateOfBirth = member.DateOfBirth.ToString("yyyy-MM-dd"),
+                Address = member.Address.BuildingNumber + " " + member.Address.Street + ", " + member.Address.City,
+                // Missing Plan Name in Membership Model -> As done in the session
+                //PlanName = activeMembership?.Plan.Name,
+                MembershipStartDate = activeMembership?.CreatedAt.ToString("yyyy-MM-dd"),
+                MembershipEndDate = activeMembership?.EndDate.ToString("yyyy-MM-dd")
             };
             return memberViewModel;
         }
 
-        public Task<HealthRecordViewModel> GetMemberHealthRecordAsync(int id, CancellationToken ct)
+        public async Task<HealthRecordViewModel?> GetMemberHealthRecordAsync(int memberId, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            var healthRecord = await _unitOfWork.GetRepository<HealthRecord>().FirstOrDefaultAsync(hr => hr.MemberId == memberId);
+            if (healthRecord == null)
+                return null;
+
+
+            var healthRecordViewModel = new HealthRecordViewModel
+            {
+                Height = healthRecord.Height,
+                Weight = healthRecord.Weight,
+                BloodType = healthRecord.BloodType.ToString(),
+                Note = healthRecord.Notes
+            };
+            return healthRecordViewModel;
         }
 
-        public Task<MemberToUpdateViewModel> GetMemberToUpdateAsync(int id, CancellationToken ct)
-        {
-            throw new NotImplementedException();
-        }
 
-        public Task<bool> UpdateMemberAsync(int id, MemberToUpdateViewModel memberToUpdateViewModel, CancellationToken ct)
+
+        public async Task<MemberToUpdateViewModel?> GetMemberToUpdateAsync(int id, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
+            if (member == null)
+                return null;
+
+            var memberToUpdateViewModel = new MemberToUpdateViewModel
+            {
+                BuildingNumber = int.TryParse(member.Address.BuildingNumber, out var buildingNumber) ? buildingNumber : 0,
+                City = member.Address.City,
+                Street = member.Address.Street,
+                Email = member.Email,
+                Name = member.Name,
+                Phone = member.PhoneNumber,
+                Photo = member.Photo
+            };
+            return memberToUpdateViewModel;
+        }
+        public async Task<bool> UpdateMemberAsync(int id, MemberToUpdateViewModel memberToUpdateViewModel, CancellationToken ct)
+        {
+            bool isValidEmail = false, isValidPhone = false;
+            var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
+            if (member == null)
+                return false;
+            if (member.Email != memberToUpdateViewModel.Email)
+                isValidEmail = !await _unitOfWork.GetRepository<Member>().AnyAsync(M => M.Email == memberToUpdateViewModel.Email, ct);
+
+            if (member.PhoneNumber != memberToUpdateViewModel.Phone)
+                isValidPhone = !await _unitOfWork.GetRepository<Member>().AnyAsync(M => M.PhoneNumber == memberToUpdateViewModel.Phone, ct);
+
+            //var isNotValidData = await _memberRepository.AnyAsync(M => M.Email == memberToUpdateViewModel.Email || M.PhoneNumber == memberToUpdateViewModel.Phone, ct);
+            if (!isValidEmail && !isValidPhone)
+                return false;
+            member.Name = memberToUpdateViewModel.Name ?? member.Name;
+            member.Email = memberToUpdateViewModel.Email ?? member.Email;
+            member.PhoneNumber = memberToUpdateViewModel.Phone ?? member.PhoneNumber;
+            member.Photo = memberToUpdateViewModel.Photo ?? member.Photo;
+            member.Address.BuildingNumber = memberToUpdateViewModel.BuildingNumber.ToString();
+            member.Address.City = memberToUpdateViewModel.City ?? member.Address.City;
+            member.Address.Street = memberToUpdateViewModel.Street ?? member.Address.Street;
+            _unitOfWork.GetRepository<Member>().UpdateAsync(member, ct);
+            return await _unitOfWork.SaveChanges() > 0;
+
         }
     }
 }
