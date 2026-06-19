@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using GymManagementSystem.BLL.Common;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.MemberViewModels;
 using GymManagementSystem.DAL;
@@ -29,19 +30,22 @@ namespace GymManagementSystem.BLL.Services.Classes
         //}
         private readonly IUnitOfWork _unitOfWork;
         //private readonly IMapper _mapper;
-        public MemberService(IUnitOfWork unitOfWork, IMapper mapper)
+        public MemberService(IUnitOfWork unitOfWork)
         {
             _unitOfWork = unitOfWork;
             //_mapper = mapper;
         }
-        public async Task<bool> CreateMemberAsync(CreateMemberViewModel createMemberViewModel, CancellationToken ct)
+        public async Task<Result> CreateMemberAsync(CreateMemberViewModel createMemberViewModel, CancellationToken ct)
         {
             // unCompleted data
 
             var email = await _unitOfWork.GetRepository<Member>().AnyAsync(m => m.Email == createMemberViewModel.Email, ct);
             var phone = await _unitOfWork.GetRepository<Member>().AnyAsync(m => m.PhoneNumber == createMemberViewModel.Phone, ct);
-            if (email || phone)
-                return false;
+            if (email)
+                return Result.ValidationError("This email address is already used please enter a unique email address");
+            else if (phone)
+                return Result.ValidationError("This Phone number is already used\nPlease enter a unique phone number");
+
             // auto mapper profile done
             var newMember = new Member
             {
@@ -66,14 +70,14 @@ namespace GymManagementSystem.BLL.Services.Classes
 
             };
             _unitOfWork.GetRepository<Member>().AddAsync(newMember, ct);
-            return await _unitOfWork.SaveChanges() > 0;
+            return await _unitOfWork.SaveChanges() > 0 ? Result.Ok() : Result.Fail("An error ocuared please try again later");
         }
 
-        public async Task<bool> DeleteMemberAsync(int id, CancellationToken ct)
+        public async Task<Result> DeleteMemberAsync(int id, CancellationToken ct)
         {
             var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
             if (member == null)
-                return false;
+                return Result.NotFound($"Error Cant find Member with id:{id}");
 
             var relatedHealthRecord = await _unitOfWork.GetRepository<HealthRecord>().FirstOrDefaultAsync(hr => hr.MemberId == id, ct);
             var relatedBookings = await _unitOfWork.GetRepository<Booking>().WhereAsync(b => b.MemberId == id, ct);
@@ -85,19 +89,18 @@ namespace GymManagementSystem.BLL.Services.Classes
                 _unitOfWork.GetRepository<Membership>().DeleteAsync(plan, ct);
 
             if (relatedHealthRecord != null)
-            {
                 _unitOfWork.GetRepository<HealthRecord>().DeleteAsync(relatedHealthRecord, ct);
-            }
+
 
             _unitOfWork.GetRepository<Member>().DeleteAsync(member, ct);
-            return await _unitOfWork.SaveChanges() > 0;
+            return await _unitOfWork.SaveChanges() > 0 ? Result.Ok($"Member id:{id} deleted successfully") : Result.Fail($"An error ocuared deleting the member with id:{id}\nplease try again later");
         }
 
-        public async Task<IEnumerable<MemberViewModel>> GetAllMembersAsync(CancellationToken ct)
+        public async Task<Result<IEnumerable<MemberViewModel>>> GetAllMembersAsync(CancellationToken ct)
         {
             var members = await _unitOfWork.GetRepository<Member>().GetAllAsync(ct);
             if (members == null || members.Count == 0)
-                return Enumerable.Empty<MemberViewModel>();
+                return Result<IEnumerable<MemberViewModel>>.Ok(Enumerable.Empty<MemberViewModel>());
             List<MemberViewModel> memberViewModels = new(members?.Count ?? 0);
             foreach (var member in members!)
             {
@@ -115,16 +118,16 @@ namespace GymManagementSystem.BLL.Services.Classes
                 };
                 memberViewModels.Add(newMemberViewModel);
             }
-            return memberViewModels;
+            return Result<IEnumerable<MemberViewModel>>.Ok(memberViewModels);
         }
 
-        public async Task<MemberViewModel?> GetMemberDetailsAsync(int id, CancellationToken ct)
+        public async Task<Result<MemberViewModel?>> GetMemberDetailsAsync(int id, CancellationToken ct)
         {
             //var member = await _memberRepository.GetByIdAsync(id, ct);
             var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
 
             if (member == null)
-                return null;
+                return Result<MemberViewModel?>.NotFound($"Cant find member with id:{id}");
             // auto mapper profile done
             var activeMembership = await _unitOfWork.GetRepository<Membership>().FirstOrDefaultAsync(m => m.MemberId == id && m.EndDate > DateTime.UtcNow, ct);
             var memberViewModel = new MemberViewModel()
@@ -142,14 +145,14 @@ namespace GymManagementSystem.BLL.Services.Classes
                 MembershipStartDate = activeMembership?.CreatedAt.ToString("yyyy-MM-dd"),
                 MembershipEndDate = activeMembership?.EndDate.ToString("yyyy-MM-dd")
             };
-            return memberViewModel;
+            return Result<MemberViewModel?>.Ok(memberViewModel);
         }
 
-        public async Task<HealthRecordViewModel?> GetMemberHealthRecordAsync(int memberId, CancellationToken ct)
+        public async Task<Result<HealthRecordViewModel?>> GetMemberHealthRecordAsync(int memberId, CancellationToken ct)
         {
             var healthRecord = await _unitOfWork.GetRepository<HealthRecord>().FirstOrDefaultAsync(hr => hr.MemberId == memberId);
             if (healthRecord == null)
-                return null;
+                return Result<HealthRecordViewModel?>.NotFound($"Cant find health record for member with id:{memberId}");
 
 
             var healthRecordViewModel = new HealthRecordViewModel
@@ -159,16 +162,16 @@ namespace GymManagementSystem.BLL.Services.Classes
                 BloodType = healthRecord.BloodType.ToString(),
                 Note = healthRecord.Notes
             };
-            return healthRecordViewModel;
+            return Result<HealthRecordViewModel?>.Ok(healthRecordViewModel);
         }
 
 
 
-        public async Task<MemberToUpdateViewModel?> GetMemberToUpdateAsync(int id, CancellationToken ct)
+        public async Task<Result<MemberToUpdateViewModel>> GetMemberToUpdateAsync(int id, CancellationToken ct)
         {
             var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
             if (member == null)
-                return null;
+                return Result<MemberToUpdateViewModel>.NotFound($"Cant find member with id:{id}");
 
             var memberToUpdateViewModel = new MemberToUpdateViewModel
             {
@@ -180,14 +183,14 @@ namespace GymManagementSystem.BLL.Services.Classes
                 Phone = member.PhoneNumber,
                 Photo = member.Photo
             };
-            return memberToUpdateViewModel;
+            return Result<MemberToUpdateViewModel>.Ok(memberToUpdateViewModel);
         }
-        public async Task<bool> UpdateMemberAsync(int id, MemberToUpdateViewModel memberToUpdateViewModel, CancellationToken ct)
+        public async Task<Result> UpdateMemberAsync(int id, MemberToUpdateViewModel memberToUpdateViewModel, CancellationToken ct)
         {
             bool isValidEmail = false, isValidPhone = false;
             var member = await _unitOfWork.GetRepository<Member>().GetByIdAsync(id, ct);
             if (member == null)
-                return false;
+                return Result.NotFound($"Cant find the member with id{id}");
             if (member.Email != memberToUpdateViewModel.Email)
                 isValidEmail = !await _unitOfWork.GetRepository<Member>().AnyAsync(M => M.Email == memberToUpdateViewModel.Email, ct);
 
@@ -196,7 +199,7 @@ namespace GymManagementSystem.BLL.Services.Classes
 
             //var isNotValidData = await _memberRepository.AnyAsync(M => M.Email == memberToUpdateViewModel.Email || M.PhoneNumber == memberToUpdateViewModel.Phone, ct);
             if (!isValidEmail && !isValidPhone)
-                return false;
+                return Result.ValidationError("Email or phone number already exists");
             member.Name = memberToUpdateViewModel.Name ?? member.Name;
             member.Email = memberToUpdateViewModel.Email ?? member.Email;
             member.PhoneNumber = memberToUpdateViewModel.Phone ?? member.PhoneNumber;
@@ -205,7 +208,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             member.Address.City = memberToUpdateViewModel.City ?? member.Address.City;
             member.Address.Street = memberToUpdateViewModel.Street ?? member.Address.Street;
             _unitOfWork.GetRepository<Member>().UpdateAsync(member, ct);
-            return await _unitOfWork.SaveChanges() > 0;
+            return await _unitOfWork.SaveChanges() > 0 ? Result.Ok("Member Updated Successfully") : Result.Fail($"Unable to update member with id:{id}");
 
         }
     }

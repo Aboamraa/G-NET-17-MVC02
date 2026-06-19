@@ -50,5 +50,10 @@ namespace GymManagementSystem.DAL.Repositories.Classes
         public void BulkDelete(List<TEntity> entities, CancellationToken ct = default)
             => _context.Set<TEntity>().RemoveRange(entities);
 
+
+        public Task<int> CountAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken ct = default)
+        {
+            return predicate == null ? _context.Set<TEntity>().AsNoTracking().CountAsync(ct) : _context.Set<TEntity>().AsNoTracking().CountAsync(predicate, ct);
+        }
     }
 }

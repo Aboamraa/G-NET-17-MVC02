@@ -1,4 +1,5 @@
-﻿using GymManagementSystem.BLL.Services.Interfaces;
+﻿using GymManagementSystem.BLL.Common;
+using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModel.Plans;
 using GymManagementSystem.DAL;
 using GymManagementSystem.DAL.Repositories.Interfaces;
@@ -21,11 +22,11 @@ namespace GymManagementSystem.BLL.Services.Classes
         //}
         private readonly IUnitOfWork _unitOfWork;
         public PlanService(IUnitOfWork unitOfWork) => _unitOfWork = unitOfWork;
-        public async Task<IEnumerable<PlanViewModel>> GetAllPlansAsync(CancellationToken ct)
+        public async Task<Result<IEnumerable<PlanViewModel>>> GetAllPlansAsync(CancellationToken ct)
         {
             var AllPlans = await _unitOfWork.GetRepository<Plan>().GetAllAsync(ct);
             if (AllPlans == null || AllPlans.Count == 0)
-                return [];
+                return Result<IEnumerable<PlanViewModel>>.Ok([], "No Plans Found Please add some new plans");
             List<PlanViewModel> plans = new(AllPlans.Count);
             foreach (var p in AllPlans)
             {
@@ -39,7 +40,7 @@ namespace GymManagementSystem.BLL.Services.Classes
                     IsActive = p.IsActive
                 });
             }
-            return plans;
+            return Result<IEnumerable<PlanViewModel>>.Ok(plans);
             //return [.. AllPlans.Select(p => new PlanViewModel
             //{
             //    Id = p.Id,
@@ -51,12 +52,12 @@ namespace GymManagementSystem.BLL.Services.Classes
             //})];
         }
 
-        public async Task<PlanViewModel?> GetPlanDetailsAsync(int id, CancellationToken ct)
+        public async Task<Result<PlanViewModel>> GetPlanDetailsAsync(int id, CancellationToken ct)
         {
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
-                return null;
-            return new PlanViewModel()
+                return Result<PlanViewModel>.NotFound($"Cant find plan with id:{id}");
+            return Result<PlanViewModel>.Ok(new PlanViewModel()
             {
                 Id = plan.Id,
                 Name = plan.Name,
@@ -64,40 +65,40 @@ namespace GymManagementSystem.BLL.Services.Classes
                 DurationDays = plan.DurationDays,
                 Description = plan.Description,
                 IsActive = plan.IsActive
-            };
+            });
         }
 
-        public async Task<PlanToUpdateViewModel?> GetPlanToUpdateAsync(int id, CancellationToken ct)
+        public async Task<Result<PlanToUpdateViewModel>> GetPlanToUpdateAsync(int id, CancellationToken ct)
         {
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
-                return null;
-            return new PlanToUpdateViewModel()
+                return Result<PlanToUpdateViewModel>.NotFound($"Cant find plan with id:{id}");
+            return Result<PlanToUpdateViewModel>.Ok(new PlanToUpdateViewModel()
             {
                 Name = plan.Name,
                 Price = plan.Price,
                 DurationDays = plan.DurationDays,
                 Description = plan.Description,
                 IsActive = plan.IsActive
-            };
+            });
         }
 
-        public async Task<bool?> TogglePlanActivationAsync(int id, CancellationToken ct)
+        public async Task<Result> TogglePlanActivationAsync(int id, CancellationToken ct)
         {
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
-                return null;
+                return Result.NotFound($"Cant find plan with id:{id}");
 
             plan.IsActive = !plan.IsActive;
             _unitOfWork.GetRepository<Plan>().UpdateAsync(plan, ct);
-            return await _unitOfWork.SaveChanges() > 0;
+            return await _unitOfWork.SaveChanges() > 0 ? Result.Ok(plan.IsActive ? $"Plan Activated" : $"Plan Deactivated") : Result.Fail("An Error Ocuared\nplease try again later");
         }
 
-        public async Task<bool> UpdatePlanDetailsAsync(int id, PlanToUpdateViewModel planToUpdate, CancellationToken ct)
+        public async Task<Result> UpdatePlanDetailsAsync(int id, PlanToUpdateViewModel planToUpdate, CancellationToken ct)
         {
             var plan = await _unitOfWork.GetRepository<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
-                return false;
+                return Result.NotFound($"Cant find plan with id:{id}");
 
             //plan.Name = planToUpdate.Name;
             plan.Price = planToUpdate.Price;
@@ -106,7 +107,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             //plan.IsActive = planToUpdate.IsActive;
 
             _unitOfWork.GetRepository<Plan>().UpdateAsync(plan, ct);
-            return await _unitOfWork.SaveChanges() > 0;
+            return await _unitOfWork.SaveChanges() > 0 ? Result.Ok("Plan Details Updated Successfully") : Result.Fail("An Error Ocuared\nplease try again later");
         }
     }
 }

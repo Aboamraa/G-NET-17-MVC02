@@ -18,26 +18,29 @@ namespace GymManagementSystem.Controllers
         public async Task<IActionResult> Index(CancellationToken ct)
         {
             var plans = await _planService.GetAllPlansAsync(ct);
-            return View(plans);
+            return View(plans.entity);
         }
         public async Task<IActionResult> Details(int id, CancellationToken ct)
         {
             var plan = await _planService.GetPlanDetailsAsync(id, ct);
-
-            ViewBag.PlanName = plan?.Name ?? "Plan Not Found";
-            return View(plan);
+            if (!plan.isSuccess)
+            {
+                TempData["ErrorMessage"] = plan.message ?? $"Can't find plan with id:{id}";
+            }
+            //ViewBag.PlanName = plan?.Name ?? "Plan Not Found";
+            return View(plan.entity);
         }
         [HttpPost]
         public async Task<IActionResult> Activate(int id, CancellationToken ct)
         {
             var toggle = await _planService.TogglePlanActivationAsync(id, ct);
-            if (toggle ?? false)
+            if (toggle.isSuccess)
             {
-                TempData["SuccessMessage"] = $"Plan activation status {(toggle.Value ? "activated" : "deactivated")} successfully.";
+                TempData["SuccessMessage"] = toggle.message ?? $"Plan activation status {(toggle.isSuccess ? "activated" : "deactivated")} successfully.";
             }
             else
             {
-                TempData["ErrorMessage"] = "Failed to toggle plan activation status.";
+                TempData["ErrorMessage"] = toggle.message ?? "Failed to toggle plan activation status.";
             }
             return RedirectToAction(nameof(Index));
         }
@@ -45,7 +48,12 @@ namespace GymManagementSystem.Controllers
         public async Task<IActionResult> Edit(int id, CancellationToken ct)
         {
             var plan = await _planService.GetPlanToUpdateAsync(id, ct);
-            return View(plan);
+            if (!plan.isSuccess)
+            {
+                TempData["ErrorMessage"] = plan.message ?? $"Cant find plan with id: {id}";
+                return RedirectToAction(nameof(Index));
+            }
+            return View(plan.entity);
         }
         [HttpPost]
         public async Task<IActionResult> Edit(int id, PlanToUpdateViewModel planViewModel, CancellationToken ct)
@@ -53,13 +61,13 @@ namespace GymManagementSystem.Controllers
             if (ModelState.IsValid)
             {
                 var result = await _planService.UpdatePlanDetailsAsync(id, planViewModel, ct);
-                if (result)
+                if (result.isSuccess)
                 {
-                    TempData["SuccessMessage"] = "Plan updated successfully.";
+                    TempData["SuccessMessage"] = result.message ?? "Plan updated successfully.";
                 }
                 else
                 {
-                    TempData["ErrorMessage"] = "Failed to update plan.";
+                    TempData["ErrorMessage"] = result.message ?? "Failed to update plan.";
                 }
                 return RedirectToAction(nameof(Index));
             }

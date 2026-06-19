@@ -6,12 +6,13 @@ using GymManagementSystem.DAL;
 using GymManagementSystem.DAL.Repositories.Classes;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using GymManagementSystem.Date;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 namespace GymManagementSystem
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -26,8 +27,23 @@ namespace GymManagementSystem
             builder.Services.AddScoped<ITrainerService, TrainerService>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ISessionService, SessionService>();
+            builder.Services.AddScoped<IAnalyticService, AnalyticService>();
 
             var app = builder.Build();
+
+
+            using var scope = app.Services.CreateScope();
+            var _context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+            var folderPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "Files");
+
+            // Make sure we have the database
+            var pendingMigrations = await _context.Database.GetPendingMigrationsAsync();
+            if (pendingMigrations.Any())
+            {
+                await _context.Database.MigrateAsync();
+            }
+            await GymDataSeeding.SeedAsync(_context, folderPath, "plans.json", logger);
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())

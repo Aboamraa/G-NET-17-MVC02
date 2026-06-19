@@ -33,6 +33,12 @@
                     </div>
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
+                            <label asp-for="Photo" class="form-label"></label>
+                            <input asp-for="Photo" type="file" class="form-control" />
+                            <span asp-validation-for="Photo" class="text-danger"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
                             <label asp-for="Name" class="form-label">Name</label>
                             <input asp-for="Name" class="form-control" />
                             <span asp-validation-for="Name" class="text-danger"></span>

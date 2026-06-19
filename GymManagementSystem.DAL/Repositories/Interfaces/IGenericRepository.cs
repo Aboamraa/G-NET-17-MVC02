@@ -21,6 +21,7 @@ namespace GymManagementSystem.DAL.Repositories.Interfaces
         public Task<TEntity> FirstOrDefaultAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken ct = default);
         public Task<List<TEntity>> WhereAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken ct = default);
 
+        public Task<int> CountAsync(Expression<Func<TEntity, bool>>? predicate = default, CancellationToken ct = default);
         public void BulkDelete(List<TEntity> entities, CancellationToken ct = default);
     }
 }

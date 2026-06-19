@@ -15,17 +15,17 @@ namespace GymManagementSystem.PL.Controllers
         {
             var Trainers = await _trainerService.GetAllTrainersAsync(ct);
 
-            return View(Trainers);
+            return View(Trainers.entity);
         }
         public async Task<IActionResult> Details(int id, CancellationToken ct)
         {
             var trainer = await _trainerService.GetTrainerDetails(id, ct);
-            if (trainer == null)
+            if (!trainer.isSuccess)
             {
-                TempData["ErrorMessage"] = "Trainer not found.";
+                TempData["ErrorMessage"] = trainer.message ?? "Trainer not found.";
                 return RedirectToAction(nameof(Index));
             }
-            return View(trainer);
+            return View(trainer.entity);
 
         }
         [HttpGet]
@@ -43,19 +43,24 @@ namespace GymManagementSystem.PL.Controllers
                 return View(createTrainerViewModel);
             }
             var isCreated = await _trainerService.CreateTrainerAsync(createTrainerViewModel, ct);
-            if (!isCreated)
+            if (!isCreated.isSuccess)
             {
-                TempData["ErrorMessage"] = "Failed to create trainer.";
+                TempData["ErrorMessage"] = isCreated.message ?? "Failed to create trainer.";
                 return View(createTrainerViewModel);
             }
-            TempData["SuccessMessage"] = "Trainer created successfully.";
+            TempData["SuccessMessage"] = isCreated.message ?? "Trainer created successfully.";
             return RedirectToAction(nameof(Index));
         }
         [HttpGet]
         public async Task<IActionResult> Edit(int id, CancellationToken ct)
         {
             var trainerToUpdate = await _trainerService.GetTrainerToUpdateAsync(id, ct);
-            return View(trainerToUpdate);
+            if (!trainerToUpdate.isSuccess)
+            {
+                TempData["ErrorMessage"] = trainerToUpdate.message ?? "An Error ocuared please try again later";
+                return RedirectToAction(nameof(Index));
+            }
+            return View(trainerToUpdate.entity);
         }
 
         [HttpPost]
@@ -65,13 +70,13 @@ namespace GymManagementSystem.PL.Controllers
             {
                 var result = await _trainerService.UpdateTrainerAsync(id, updateTrainerViewModel, ct);
 
-                if (result)
+                if (result.isSuccess)
                 {
-                    TempData["SuccessMessage"] = "Trainer Updated Successfully";
+                    TempData["SuccessMessage"] = result.message ?? "Trainer Updated Successfully";
                 }
                 else
                 {
-                    TempData["ErrorMessage"] = "Trainer Updated Failed";
+                    TempData["ErrorMessage"] = result.message ?? "Trainer Updated Failed";
                 }
             }
             return RedirectToAction(nameof(Index));
@@ -81,21 +86,28 @@ namespace GymManagementSystem.PL.Controllers
 
 
         [HttpGet]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id, CancellationToken ct)
         {
+            var trainer = await _trainerService.GetTrainerDetails(id, ct);
+            if (!trainer.isSuccess)
+            {
+                TempData["ErrorMessage"] = trainer.message ?? "An Error Ocuared while deleting the trainer please try again later";
+                return RedirectToAction(nameof(Index));
+            }
+
             return View();
         }
 
         [HttpPost]
-        public async Task<IActionResult> DeleteConfirmed(int id,CancellationToken ct)
+        public async Task<IActionResult> DeleteConfirmed(int id, CancellationToken ct)
         {
 
-            var isDeleted = await _trainerService.DeleteTrainerAsync(id,ct);
-            if (isDeleted)
-                TempData["SuccessMessage"] = "Trainer Deleted Successfully";
+            var isDeleted = await _trainerService.DeleteTrainerAsync(id, ct);
+            if (isDeleted.isSuccess)
+                TempData["SuccessMessage"] = isDeleted.message ?? "Trainer Deleted Successfully";
             else
-                TempData["ErrorMessage"] = "Error while deleting the trainer\nPlease try again later";
-                return RedirectToAction(nameof(Index));
+                TempData["ErrorMessage"] = isDeleted.message ?? "Error while deleting the trainer\nPlease try again later";
+            return RedirectToAction(nameof(Index));
         }
 
     }
