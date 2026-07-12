@@ -1,20 +1,39 @@
-﻿using GymManagementSystem.BLL.Services.Interfaces;
+﻿using GymManagementSystem.BLL.Services.GymManagementAttachments;
+using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.MemberViewModels;
 using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using System.Threading.Tasks;
 
 namespace GymManagementSystem.PL.Controllers
 {
     public class MembersController : Controller
     {
         private readonly IMemberService _memberService;
-        public MembersController(IMemberService memberService) => _memberService = memberService;
+        private readonly IFileAttachmentService _attachment;
+
+        public MembersController(IMemberService memberService, IFileAttachmentService attachment)
+        {
+            _memberService = memberService;
+            _attachment = attachment;
+        }
+
         public async Task<IActionResult> Index(CancellationToken ct)
         {
             var members = await _memberService.GetAllMembersAsync(ct);
             return View(members.entity);
+        }
+        [HttpGet]
+        public async Task<IActionResult> Picture(int id, CancellationToken ct)
+        {
+            var member = await _memberService.GetMemberDetailsAsync(id, ct);
+            if (!member.isSuccess) return NotFound();
+            if (string.IsNullOrWhiteSpace(member.entity!.Photo)) return NotFound();
+            var userPhoto = _attachment.GetFile("Members", member.entity.Photo);
+            if (userPhoto == null) return NotFound();
+            return File(userPhoto.Value.fileStream, userPhoto.Value.fileContentType);
         }
         [HttpGet]
         public IActionResult Create()

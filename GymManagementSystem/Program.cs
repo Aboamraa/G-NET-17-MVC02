@@ -1,6 +1,8 @@
 using AutoMapper;
 using GymManagementSystem.BLL.MappingProfiles;
+using GymManagementSystem.BLL.Services.Attachments;
 using GymManagementSystem.BLL.Services.Classes;
+using GymManagementSystem.BLL.Services.GymManagementAttachments;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.DAL;
 using GymManagementSystem.DAL.Repositories.Classes;
@@ -28,7 +30,8 @@ namespace GymManagementSystem
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ISessionService, SessionService>();
             builder.Services.AddScoped<IAnalyticService, AnalyticService>();
-
+            builder.Services.AddScoped<IFileAttachmentService, FileAttachmentService>();
+            builder.Services.AddScoped<ILogger, Logger<Program>>();
             var app = builder.Build();
 
 

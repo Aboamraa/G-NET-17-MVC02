@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using GymManagementSystem.BLL.Common;
+using GymManagementSystem.BLL.Services.GymManagementAttachments;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.MemberViewModels;
 using GymManagementSystem.DAL;
@@ -29,10 +30,12 @@ namespace GymManagementSystem.BLL.Services.Classes
         //    _bookingRepository = bookingRepository;
         //}
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IFileAttachmentService _attachmentService;
         //private readonly IMapper _mapper;
-        public MemberService(IUnitOfWork unitOfWork)
+        public MemberService(IUnitOfWork unitOfWork, IFileAttachmentService attachmentService)
         {
             _unitOfWork = unitOfWork;
+            _attachmentService = attachmentService;
             //_mapper = mapper;
         }
         public async Task<Result> CreateMemberAsync(CreateMemberViewModel createMemberViewModel, CancellationToken ct)
@@ -46,12 +49,15 @@ namespace GymManagementSystem.BLL.Services.Classes
             else if (phone)
                 return Result.ValidationError("This Phone number is already used\nPlease enter a unique phone number");
 
+
+            var userPhoto = await _attachmentService.UploadFile(createMemberViewModel.Photo.OpenReadStream(), createMemberViewModel.Photo.FileName, "Members", ct);
             // auto mapper profile done
             var newMember = new Member
             {
                 Name = createMemberViewModel.Name,
                 Email = createMemberViewModel.Email,
                 PhoneNumber = createMemberViewModel.Phone,
+                Photo = userPhoto,
                 Gender = createMemberViewModel.Gender,
                 DateOfBirth = createMemberViewModel.DateOfBirth,
                 Address = new Address
@@ -70,7 +76,16 @@ namespace GymManagementSystem.BLL.Services.Classes
 
             };
             _unitOfWork.GetRepository<Member>().AddAsync(newMember, ct);
-            return await _unitOfWork.SaveChanges() > 0 ? Result.Ok() : Result.Fail("An error ocuared please try again later");
+            if (await _unitOfWork.SaveChanges() > 0)
+            {
+                return Result.Ok();
+            }
+            else
+            {
+                /*Have to delete the photo first before return*/
+                var result = _attachmentService.DeleteFile("Members", userPhoto ?? "");
+                return Result.Fail("An error ocuared please try again later");
+            }
         }
 
         public async Task<Result> DeleteMemberAsync(int id, CancellationToken ct)

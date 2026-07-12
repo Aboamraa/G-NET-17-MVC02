@@ -5,7 +5,7 @@
         <header class="mb-4">
             <h3 class="text-primary-color">Add Member</h3>
         </header>
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
 
             <!-- Step navigation -->
             <ul class="nav nav-tabs mb-4" id="addMemberTabs" role="tablist">
@@ -32,9 +32,10 @@
                         <hr class="mt-2">
                     </div>
                     <div class="row g-3">
-                        <div class="col-12 col-md-6">
+                        <div class="col-12">
+                            <img id="photoPreview" alt="Selected Photo" class="w-25  d-none  img-thumbnail " />
                             <label asp-for="Photo" class="form-label"></label>
-                            <input asp-for="Photo" type="file" class="form-control" />
+                            <input asp-for="Photo" id="photoInput" type="file" class="form-control" />
                             <span asp-validation-for="Photo" class="text-danger"></span>
                         </div>
 
@@ -160,6 +161,7 @@
             var reader = new FileReader();
             reader.onload = function (e) {
                 var preview = document.getElementById('photoPreview');
+                preview.classList.replace("d-none","d-block");
                 preview.src = e.target.result;
                 preview.style.display = 'block';
             }
